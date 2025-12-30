@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Three.js Watcher (Low-Poly Head Model) + Gallery + Chat + TTS</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0f14; }
+    #app { position: relative; width: 100%; height: 100%; }
+    canvas { display: block; }
+
+    #ui {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+      gap: 12px;
+    }
+    #prompt {
+      pointer-events: auto;
+      width: min(900px, calc(100% - 24px));
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(10, 14, 20, 0.75);
+      color: rgba(255,255,255,0.92);
+      outline: none;
+      font: 500 16px/1.1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.35);
+      backdrop-filter: blur(10px);
+    }
+    #hint {
+      position: absolute;
+      top: 14px; left: 14px;
+      color: rgba(255,255,255,0.55);
+      font: 500 13px/1.2 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      user-select: none;
+    }
+    #status {
+      position: absolute;
+      top: 14px; right: 14px;
+      color: rgba(255,255,255,0.55);
+      font: 500 13px/1.2 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      user-select: none;
+    }
+
+    /* Bottom-left dropdown + gallery */
+    #dropdownWrap {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      pointer-events: auto;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    #dropdownBtn {
+      cursor: pointer;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(10, 14, 20, 0.75);
+      color: rgba(255,255,255,0.92);
+      font: 600 14px/1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.35);
+      backdrop-filter: blur(10px);
+      user-select: none;
+    }
+
+    #galleryPanel {
+      width: 280px;
+      max-height: min(60vh, 520px);
+      overflow: auto;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(10, 14, 20, 0.82);
+      box-shadow: 0 18px 46px rgba(0,0,0,0.45);
+      backdrop-filter: blur(12px);
+      padding: 10px;
+      display: none;
+    }
+
+    .galleryItem {
+      display: grid;
+      grid-template-columns: 56px 1fr;
+      gap: 10px;
+      align-items: center;
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+    .galleryItem:hover {
+      background: rgba(255,255,255,0.06);
+      border-color: rgba(255,255,255,0.14);
+    }
+    .galleryThumb {
+      width: 56px;
+      height: 56px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.04);
+    }
+    .galleryTitle {
+      color: rgba(255,255,255,0.92);
+      font: 650 13px/1.15 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      margin: 0 0 4px 0;
+    }
+    .galleryMeta {
+      color: rgba(255,255,255,0.55);
+      font: 500 12px/1.2 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      margin: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      max-width: 170px;
+    }
+
+    /* Chat panel (top-left, avoids status/hint) */
+    #chatPanel {
+      position: absolute;
+      top: 44px;
+      left: 14px;
+      width: min(520px, calc(100% - 28px));
+      max-height: min(56vh, 520px);
+      overflow: auto;
+      pointer-events: auto;
+      z-index: 9;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(10, 14, 20, 0.72);
+      box-shadow: 0 18px 46px rgba(0,0,0,0.45);
+      backdrop-filter: blur(12px);
+      padding: 10px;
+    }
+    .msg {
+      display: flex;
+      gap: 10px;
+      margin: 10px 0;
+    }
+    .bubble {
+      max-width: 92%;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.04);
+      color: rgba(255,255,255,0.92);
+      font: 500 13px/1.35 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    .msg.user { justify-content: flex-end; }
+    .msg.user .bubble {
+      background: rgba(120,180,255,0.10);
+      border-color: rgba(120,180,255,0.18);
+    }
+    .msg.assistant { justify-content: flex-start; }
+    .metaLine {
+      margin-top: 2px;
+      color: rgba(255,255,255,0.45);
+      font: 500 11px/1.1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    /* Right-side details panel */
+    #detailsPanel {
+      position: absolute;
+      top: 44px;
+      right: 14px;
+      width: min(520px, calc(100% - 28px));
+      max-width: 520px;
+      height: min(74vh, 640px);
+      overflow: hidden;
+      pointer-events: auto;
+      z-index: 9;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(10, 14, 20, 0.82);
+      box-shadow: 0 18px 46px rgba(0,0,0,0.45);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+    }
+    #detailsPanel.hidden { display: none; }
+
+    .detailsHeader {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.10);
+    }
+    .detailsTitle {
+      color: rgba(255,255,255,0.92);
+      font: 750 13px/1.2 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 420px;
+    }
+    #detailsClose {
+      cursor: pointer;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.04);
+      color: rgba(255,255,255,0.85);
+      font: 700 12px/1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    #detailsClose:hover {
+      background: rgba(255,255,255,0.08);
+      border-color: rgba(255,255,255,0.22);
+    }
+
+    .detailsImage {
+      width: 100%;
+      height: 220px;
+      object-fit: cover;
+      border-bottom: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.03);
+    }
+
+    .detailsBody {
+      padding: 10px 12px;
+      overflow: auto;
+    }
+    .detailsRow { margin: 10px 0; }
+    .detailsLabel {
+      color: rgba(255,255,255,0.55);
+      font: 650 11px/1.1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+    }
+    .detailsValue {
+      color: rgba(255,255,255,0.92);
+      font: 500 13px/1.35 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    .detailsJson {
+      margin: 0;
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.03);
+      color: rgba(255,255,255,0.88);
+      font: 500 12px/1.35 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Responsive: stack details under chat on narrow screens */
+    @media (max-width: 980px) {
+      #detailsPanel {
+        left: 14px;
+        right: 14px;
+        top: calc(44px + min(56vh, 520px) + 12px);
+        width: auto;
+        max-width: none;
+        height: min(44vh, 420px);
+      }
+    }
+
+  </style>
+</head>
+
+<body>
+  <div id="app">
+    <div id="hint">Move mouse → eyes follow • Type → Enter (chat + text-to-speech)</div>
+    <div id="status">idle</div>
+
+    <div id="chatPanel" aria-label="chat log"></div>
+
+    <div id="detailsPanel" aria-label="selected item details" class="hidden">
+      <div class="detailsHeader">
+        <div class="detailsTitle" id="detailsTitle">Details</div>
+        <button id="detailsClose" type="button" aria-label="close details">✕</button>
+      </div>
+      <img id="detailsImage" class="detailsImage" alt="" />
+      <div class="detailsBody">
+        <div class="detailsRow"><div class="detailsLabel">data</div><div class="detailsValue" id="detailsData"></div></div>
+        <div class="detailsRow"><div class="detailsLabel">JSON</div></div>
+        <pre id="detailsJson" class="detailsJson"></pre>
+      </div>
+    </div>
+
+    <div id="dropdownWrap">
+      <button id="dropdownBtn" type="button">Gallery ▾</button>
+      <div id="galleryPanel" aria-hidden="true"></div>
+    </div>
+
+    <div id="ui">
+      <input id="prompt" placeholder="Say something…" autocomplete="off" />
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+    import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js";
+
+    // ─────────────────────────────────────────────────────────────
+    // CHOSEN FORMAT: .glb (binary glTF)
+    // Put your model next to this HTML file (same folder) or update the path.
+    // ─────────────────────────────────────────────────────────────
+    const MODEL_URL = "/static/models/scene.gltf";
+
+    // ─────────────────────────────────────────────────────────────
+    // Gallery data (Array of JSON objects following your schema)
+    // ─────────────────────────────────────────────────────────────
+    const galleryData = [
+      {
+        Title: "Content title 1",
+        Image: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgZmlsbD0iIzJhODlmZiIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkb21pbmFudC1iYXNlbGluZT0ibWlkZGxlIiBmb250LXNpemU9IjI4IiBmaWxsPSIjMGIwZjE0Ij5JTTwvdGV4dD48L3N2Zz4=",
+        data: "Some data that we can use later"
+      },
+      {
+        Title: "Content title 2",
+        Image: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgZmlsbD0iIzE0MWUyZSIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkb21pbmFudC1iYXNlbGluZT0ibWlkZGxlIiBmb250LXNpemU9IjI4IiBmaWxsPSIjZmZmIj5DUjwvdGV4dD48L3N2Zz4=",
+        data: "Another data payload"
+      }
+    ];
+
+    function toDataUrl(imgValue) {
+      if (typeof imgValue === "string" && imgValue.startsWith("data:image/")) return imgValue;
+      return `data:image/png;base64,${imgValue}`;
+    }
+
+    // Dropdown + vertical gallery rendering
+    const dropdownBtn = document.getElementById("dropdownBtn");
+    const galleryPanel = document.getElementById("galleryPanel");
+    const statusEl = document.getElementById("status");
+
+    // Right-side details panel elements
+    const detailsPanel = document.getElementById("detailsPanel");
+    const detailsTitleEl = document.getElementById("detailsTitle");
+    const detailsImageEl = document.getElementById("detailsImage");
+    const detailsDataEl = document.getElementById("detailsData");
+    const detailsJsonEl = document.getElementById("detailsJson");
+    const detailsCloseBtn = document.getElementById("detailsClose");
+
+    function openDetails(item) {
+      if (!item) return;
+      const title = item?.Title ?? "Details";
+      detailsTitleEl.textContent = title;
+
+      const img = item?.Image ? toDataUrl(item.Image) : "";
+      if (img) {
+        detailsImageEl.src = img;
+        detailsImageEl.style.display = "block";
+        detailsImageEl.alt = title;
+      } else {
+        detailsImageEl.removeAttribute("src");
+        detailsImageEl.style.display = "none";
+      }
+
+      detailsDataEl.textContent = item?.data ?? "";
+      try {
+        detailsJsonEl.textContent = JSON.stringify(item, null, 2);
+      } catch {
+        detailsJsonEl.textContent = String(item);
+      }
+
+      detailsPanel.classList.remove("hidden");
+    }
+
+    function closeDetails() {
+      detailsPanel.classList.add("hidden");
+    }
+
+    detailsCloseBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeDetails();
+    });
+
+    // The currently selected item from the dropdown/gallery.
+    // This object will be sent to the backend and injected as GPT context.
+    let selectedKnowledgeItem = null;
+
+    function renderGallery(items) {
+      galleryPanel.innerHTML = "";
+      items.forEach((item, idx) => {
+        const title = item?.Title ?? `Untitled ${idx + 1}`;
+        const img = item?.Image ? toDataUrl(item.Image) : "";
+        const meta = item?.data ?? "";
+
+        const row = document.createElement("div");
+        row.className = "galleryItem";
+        row.dataset.index = String(idx);
+
+        const thumb = document.createElement("img");
+        thumb.className = "galleryThumb";
+        thumb.alt = title;
+        if (img) thumb.src = img;
+
+        const textWrap = document.createElement("div");
+
+        const h = document.createElement("p");
+        h.className = "galleryTitle";
+        h.textContent = title;
+
+        const m = document.createElement("p");
+        m.className = "galleryMeta";
+        m.textContent = meta;
+
+        textWrap.appendChild(h);
+        textWrap.appendChild(m);
+
+        row.appendChild(thumb);
+        row.appendChild(textWrap);
+
+        row.addEventListener("click", () => {
+          console.log("Selected gallery item:", item);
+          selectedKnowledgeItem = item; // <-- key: remember selection for chat context
+          statusEl.textContent = `selected: ${title}`;
+          openDetails(item);
+          setTimeout(() => (statusEl.textContent = "idle"), 1200);
+
+          // Example "use later": poke materials so you can add effects
+          if (headModel) {
+            headModel.traverse((obj) => {
+              if (obj.isMesh && obj.material) obj.material.needsUpdate = true;
+            });
+          }
+        });
+
+        galleryPanel.appendChild(row);
+      });
+    }
+
+    function setGalleryOpen(open) {
+      galleryPanel.style.display = open ? "block" : "none";
+      galleryPanel.setAttribute("aria-hidden", open ? "false" : "true");
+      dropdownBtn.textContent = open ? "Gallery ▴" : "Gallery ▾";
+    }
+
+    dropdownBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const open = galleryPanel.style.display !== "block";
+      setGalleryOpen(open);
+    });
+
+    window.addEventListener("pointerdown", (e) => {
+      if (!galleryPanel.contains(e.target) && e.target !== dropdownBtn) setGalleryOpen(false);
+    });
+
+    renderGallery(galleryData);
+
+    // ─────────────────────────────────────────────────────────────
+    // Three.js scene setup
+    // ─────────────────────────────────────────────────────────────
+    const app = document.getElementById("app");
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    app.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0x0b0f14, 6, 22);
+
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(0, 1.6, 7);
+
+    // Lighting (low-poly look)
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x0b0f14, 0.9);
+    scene.add(hemi);
+
+    const key = new THREE.DirectionalLight(0xffffff, 1.1);
+    key.position.set(5, 6, 4);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    scene.add(key);
+
+    const rim = new THREE.DirectionalLight(0x9ad7ff, 0.55);
+    rim.position.set(-6, 2.5, -4);
+    scene.add(rim);
+
+    // Ground
+    const groundGeo = new THREE.PlaneGeometry(60, 60);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x0f1722, roughness: 0.95, metalness: 0.0 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -1.1;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Background environment (low-poly columns)
+    const cols = new THREE.Group();
+    const colMat = new THREE.MeshStandardMaterial({ color: 0x141e2e, roughness: 0.85, flatShading: true });
+    for (let i = 0; i < 26; i++) {
+      const h = 0.6 + Math.random() * 2.2;
+      const r = 0.12 + Math.random() * 0.24;
+      const geo = new THREE.CylinderGeometry(r, r, h, 6, 1);
+      const m = new THREE.Mesh(geo, colMat);
+      m.position.set((Math.random() - 0.5) * 16, -1.1 + h / 2, (Math.random() - 0.5) * 14);
+      m.castShadow = true;
+      cols.add(m);
+    }
+    scene.add(cols);
+
+    // ─────────────────────────────────────────────────────────────
+    // Face rig: load a low-poly head model (.glb) + keep eyes-follow behavior
+    // ─────────────────────────────────────────────────────────────
+    const faceGroup = new THREE.Group();
+    faceGroup.position.set(0, 0, 0);
+    scene.add(faceGroup);
+
+    let headModel = null;
+
+    // Eyes (procedural). If your model has eyes, we can bind to them later.
+    const eyeGeo = new THREE.SphereGeometry(0.12, 6, 6);
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, metalness: 0.0, flatShading: true });
+    const pupilGeo = new THREE.SphereGeometry(0.06, 6, 6);
+    const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0b0f14, roughness: 0.8, metalness: 0.0, flatShading: true });
+
+    function makeEye(x, y, z) {
+      const g = new THREE.Group();
+      const eye = new THREE.Mesh(eyeGeo, eyeMat);
+      const pupil = new THREE.Mesh(pupilGeo, pupilMat);
+      pupil.position.set(0, 0, 0.10);
+      g.add(eye, pupil);
+      g.position.set(x, y, z);
+      g.userData.eye = eye;
+      g.userData.pupil = pupil;
+      g.userData.pupilRadius = 0.055;
+      g.userData.pupilForwardZ = 0.105;
+      return g;
+    }
+
+    const eyesGroup = new THREE.Group();
+    const leftEye = makeEye(-0.2, 1.55, 0.50);
+    const rightEye = makeEye(0.2, 1.55, 0.50);
+    eyesGroup.add(leftEye, rightEye);
+    faceGroup.add(eyesGroup);
+
+    const loader = new GLTFLoader();
+    statusEl.textContent = "loading model…";
+    loader.load(
+      MODEL_URL,
+      (gltf) => {
+        headModel = gltf.scene;
+
+        headModel.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            if (obj.material) {
+              obj.material.flatShading = true;
+              obj.material.needsUpdate = true;
+            }
+          }
+        });
+
+        headModel.scale.set(0.3, 0.3, 0.3);
+        headModel.position.set(0, 1.3, 0.0);
+        headModel.rotation.set(0, 0, 0);
+
+        faceGroup.add(headModel);
+        statusEl.textContent = "idle";
+      },
+      (prog) => {
+        if (prog.total) {
+          const pct = Math.round((prog.loaded / prog.total) * 100);
+          statusEl.textContent = `loading model… ${pct}%`;
+        }
+      },
+      (err) => {
+        console.warn("Model load failed:", err);
+        statusEl.textContent = "model load failed (eyes only)";
+        setTimeout(() => (statusEl.textContent = "idle"), 2000);
+      }
+    );
+
+    // Head faces camera for vibe
+    const lookTarget = new THREE.Vector3();
+    const faceWorldPos = new THREE.Vector3();
+
+    // Mouse → gaze target
+    const mouseNDC = new THREE.Vector2(0, 0);
+    const raycaster = new THREE.Raycaster();
+    const gazeTarget = new THREE.Vector3();
+    const gazePlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+
+    window.addEventListener("pointermove", (e) => {
+      mouseNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    });
+
+    const clock = new THREE.Clock();
+    const tmpPointWorld = new THREE.Vector3();
+    const tmpDirLocal = new THREE.Vector3();
+
+    function animate() {
+      const t = clock.getElapsedTime();
+
+      faceGroup.position.y = 0.05 + Math.sin(t * 1.2) * 0.06;
+
+      camera.getWorldPosition(lookTarget);
+      faceGroup.getWorldPosition(faceWorldPos);
+      lookTarget.y = faceWorldPos.y + 0.45;
+      faceGroup.lookAt(lookTarget);
+
+      faceGroup.getWorldPosition(faceWorldPos);
+      gazePlane.constant = -faceWorldPos.z;
+
+      raycaster.setFromCamera(mouseNDC, camera);
+      const hit = raycaster.ray.intersectPlane(gazePlane, gazeTarget);
+      if (!hit) camera.getWorldDirection(gazeTarget).multiplyScalar(10).add(camera.position);
+
+      eyesGroup.children.forEach(child => {
+        const pupil = child.userData?.pupil;
+        const eye = child.userData?.eye;
+        if (!pupil || !eye) return;
+
+        tmpPointWorld.copy(gazeTarget);
+        eye.worldToLocal(tmpPointWorld);
+        tmpDirLocal.copy(tmpPointWorld).normalize();
+
+        const r = child.userData.pupilRadius ?? 0.055;
+        const z = child.userData.pupilForwardZ ?? 0.105;
+
+        const px = THREE.MathUtils.clamp(tmpDirLocal.x, -1, 1) * r;
+        const py = THREE.MathUtils.clamp(tmpDirLocal.y, -1, 1) * r;
+
+        pupil.position.set(px, py, z);
+      });
+
+      cols.rotation.y = Math.sin(t * 0.12) * 0.08;
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+    animate();
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ─────────────────────────────────────────────────────────────
+    // Chat UI + TTS
+    // ─────────────────────────────────────────────────────────────
+    const input = document.getElementById("prompt");
+    const chatPanel = document.getElementById("chatPanel");
+
+    function appendMessage(role, text) {
+      const meta = document.createElement("div");
+      meta.className = "metaLine";
+      meta.textContent = role === "user" ? "you" : "assistant";
+      chatPanel.appendChild(meta);
+
+      const row = document.createElement("div");
+      row.className = `msg ${role}`;
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = text;
+
+      row.appendChild(bubble);
+      chatPanel.appendChild(row);
+
+      
+
+      chatPanel.scrollTop = chatPanel.scrollHeight;
+    }
+
+    function speak(text) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+
+      const voices = window.speechSynthesis.getVoices?.() || [];
+      const preferred =
+        voices.find(v => /en/i.test(v.lang) && /Google|Microsoft|Natural|Neural/i.test(v.name)) ||
+        voices.find(v => /en/i.test(v.lang)) ||
+        voices[0];
+      if (preferred) utter.voice = preferred;
+
+      utter.rate = 1.0;
+      utter.pitch = 1.0;
+      window.speechSynthesis.speak(utter);
+    }
+    window.speechSynthesis.onvoiceschanged = () => {};
+
+    // Basic in-memory conversation state we send to the server
+    const convo = [
+      { role: "system", content: "You are a helpful assistant. Keep answers concise unless asked for details." }
+    ];
+
+    async function callChatApi(messages) {
+      // This assumes you run a small backend that proxies OpenAI.
+      // See server.js provided alongside this HTML.
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages,
+          // If a dropdown item is selected, pass its JSON to the server.
+          // The server will optionally fetch its URL (if present) and add the contents
+          // into the system context for the model.
+          knowledgeItem: selectedKnowledgeItem,
+        }),
+      });
+
+      const contentType = res.headers.get("content-type") || "";
+      if (!res.ok) {
+        const errText = contentType.includes("application/json") ? JSON.stringify(await res.json()) : await res.text();
+        throw new Error(errText || `HTTP ${res.status}`);
+      }
+
+      if (contentType.includes("application/json")) {
+        const j = await res.json();
+        return j.reply ?? "";
+      }
+      return await res.text();
+    }
+
+    input.addEventListener("keydown", async (e) => {
+      if (e.key !== "Enter") return;
+
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = "";
+      appendMessage("user", text);
+
+      convo.push({ role: "user", content: text });
+      statusEl.textContent = "thinking…";
+
+      try {
+        const reply = await callChatApi(convo);
+        const safeReply = reply?.trim() ? reply.trim() : "(no reply)";
+        convo.push({ role: "assistant", content: safeReply });
+
+        appendMessage("assistant", safeReply);
+        speak(safeReply);
+        statusEl.textContent = "ok";
+      } catch (err) {
+        console.warn("Chat failed:", err);
+        const msg = "I couldn't reach the chat server. Start the backend (server.js) and try again.";
+        appendMessage("assistant", msg);
+        speak(msg);
+        statusEl.textContent = "chat failed";
+      }
+
+      setTimeout(() => (statusEl.textContent = "idle"), 1200);
+    });
+
+    // Autofocus input
+    input.focus();
+    window.addEventListener("pointerdown", () => input.focus());
+  </script>
+</body>
+</html>
