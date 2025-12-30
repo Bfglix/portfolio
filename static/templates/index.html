@@ -1,47 +1,69 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Three.js Watcher (Low-Poly Head Model) + Gallery + Chat + TTS</title>
   <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0f14; }
-    #app { position: relative; width: 100%; height: 100%; }
-    canvas { display: block; }
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #0b0f14;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      display: block;
+    }
 
     #ui {
       position: absolute;
-      left: 0; right: 0; bottom: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
       padding: 14px 16px;
       display: flex;
       justify-content: center;
       pointer-events: none;
       gap: 12px;
     }
+
     #prompt {
       pointer-events: auto;
       width: min(900px, calc(100% - 24px));
       padding: 14px 16px;
       border-radius: 14px;
-      border: 1px solid rgba(255,255,255,0.14);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       background: rgba(10, 14, 20, 0.75);
-      color: rgba(255,255,255,0.92);
+      color: rgba(255, 255, 255, 0.92);
       outline: none;
       font: 500 16px/1.1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      box-shadow: 0 12px 36px rgba(0,0,0,0.35);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
       backdrop-filter: blur(10px);
     }
+
     #hint {
       position: absolute;
-      top: 14px; left: 14px;
-      color: rgba(255,255,255,0.55);
+      top: 14px;
+      left: 14px;
+      color: rgba(255, 255, 255, 0.55);
       font: 500 13px/1.2 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       user-select: none;
     }
+
     #status {
       position: absolute;
-      top: 14px; right: 14px;
-      color: rgba(255,255,255,0.55);
+      top: 14px;
+      right: 14px;
+      color: rgba(255, 255, 255, 0.55);
       font: 500 13px/1.2 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       user-select: none;
     }
@@ -63,11 +85,11 @@
       cursor: pointer;
       padding: 10px 12px;
       border-radius: 12px;
-      border: 1px solid rgba(255,255,255,0.14);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       background: rgba(10, 14, 20, 0.75);
-      color: rgba(255,255,255,0.92);
+      color: rgba(255, 255, 255, 0.92);
       font: 600 14px/1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      box-shadow: 0 12px 36px rgba(0,0,0,0.35);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
       backdrop-filter: blur(10px);
       user-select: none;
     }
@@ -77,9 +99,9 @@
       max-height: min(60vh, 520px);
       overflow: auto;
       border-radius: 14px;
-      border: 1px solid rgba(255,255,255,0.14);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       background: rgba(10, 14, 20, 0.82);
-      box-shadow: 0 18px 46px rgba(0,0,0,0.45);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45);
       backdrop-filter: blur(12px);
       padding: 10px;
       display: none;
@@ -92,30 +114,34 @@
       align-items: center;
       padding: 10px;
       border-radius: 12px;
-      border: 1px solid rgba(255,255,255,0.08);
-      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.03);
       margin-bottom: 10px;
       cursor: pointer;
     }
+
     .galleryItem:hover {
-      background: rgba(255,255,255,0.06);
-      border-color: rgba(255,255,255,0.14);
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.14);
     }
+
     .galleryThumb {
       width: 56px;
       height: 56px;
       border-radius: 10px;
       object-fit: cover;
-      border: 1px solid rgba(255,255,255,0.12);
-      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04);
     }
+
     .galleryTitle {
-      color: rgba(255,255,255,0.92);
+      color: rgba(255, 255, 255, 0.92);
       font: 650 13px/1.15 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       margin: 0 0 4px 0;
     }
+
     .galleryMeta {
-      color: rgba(255,255,255,0.55);
+      color: rgba(255, 255, 255, 0.55);
       font: 500 12px/1.2 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       margin: 0;
       overflow: hidden;
@@ -135,37 +161,47 @@
       pointer-events: auto;
       z-index: 9;
       border-radius: 14px;
-      border: 1px solid rgba(255,255,255,0.14);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       background: rgba(10, 14, 20, 0.72);
-      box-shadow: 0 18px 46px rgba(0,0,0,0.45);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45);
       backdrop-filter: blur(12px);
       padding: 10px;
     }
+
     .msg {
       display: flex;
       gap: 10px;
       margin: 10px 0;
     }
+
     .bubble {
       max-width: 92%;
       padding: 10px 12px;
       border-radius: 14px;
-      border: 1px solid rgba(255,255,255,0.10);
-      background: rgba(255,255,255,0.04);
-      color: rgba(255,255,255,0.92);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(255, 255, 255, 0.92);
       font: 500 13px/1.35 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       white-space: pre-wrap;
       word-wrap: break-word;
     }
-    .msg.user { justify-content: flex-end; }
-    .msg.user .bubble {
-      background: rgba(120,180,255,0.10);
-      border-color: rgba(120,180,255,0.18);
+
+    .msg.user {
+      justify-content: flex-end;
     }
-    .msg.assistant { justify-content: flex-start; }
+
+    .msg.user .bubble {
+      background: rgba(120, 180, 255, 0.10);
+      border-color: rgba(120, 180, 255, 0.18);
+    }
+
+    .msg.assistant {
+      justify-content: flex-start;
+    }
+
     .metaLine {
       margin-top: 2px;
-      color: rgba(255,255,255,0.45);
+      color: rgba(255, 255, 255, 0.45);
       font: 500 11px/1.1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     }
 
@@ -181,14 +217,17 @@
       pointer-events: auto;
       z-index: 9;
       border-radius: 14px;
-      border: 1px solid rgba(255,255,255,0.14);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       background: rgba(10, 14, 20, 0.82);
-      box-shadow: 0 18px 46px rgba(0,0,0,0.45);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45);
       backdrop-filter: blur(12px);
       display: flex;
       flex-direction: column;
     }
-    #detailsPanel.hidden { display: none; }
+
+    #detailsPanel.hidden {
+      display: none;
+    }
 
     .detailsHeader {
       display: flex;
@@ -196,63 +235,72 @@
       justify-content: space-between;
       gap: 10px;
       padding: 10px 12px;
-      border-bottom: 1px solid rgba(255,255,255,0.10);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
     }
+
     .detailsTitle {
-      color: rgba(255,255,255,0.92);
+      color: rgba(255, 255, 255, 0.92);
       font: 750 13px/1.2 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
       max-width: 420px;
     }
+
     #detailsClose {
       cursor: pointer;
       padding: 6px 10px;
       border-radius: 10px;
-      border: 1px solid rgba(255,255,255,0.14);
-      background: rgba(255,255,255,0.04);
-      color: rgba(255,255,255,0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(255, 255, 255, 0.85);
       font: 700 12px/1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     }
+
     #detailsClose:hover {
-      background: rgba(255,255,255,0.08);
-      border-color: rgba(255,255,255,0.22);
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.22);
     }
 
     .detailsImage {
       width: 100%;
       height: 220px;
       object-fit: cover;
-      border-bottom: 1px solid rgba(255,255,255,0.10);
-      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+      background: rgba(255, 255, 255, 0.03);
     }
 
     .detailsBody {
       padding: 10px 12px;
       overflow: auto;
     }
-    .detailsRow { margin: 10px 0; }
+
+    .detailsRow {
+      margin: 10px 0;
+    }
+
     .detailsLabel {
-      color: rgba(255,255,255,0.55);
+      color: rgba(255, 255, 255, 0.55);
       font: 650 11px/1.1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       text-transform: uppercase;
       letter-spacing: 0.08em;
       margin-bottom: 6px;
     }
+
     .detailsValue {
-      color: rgba(255,255,255,0.92);
+      color: rgba(255, 255, 255, 0.92);
       font: 500 13px/1.35 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       white-space: pre-wrap;
       word-wrap: break-word;
     }
+
     .detailsJson {
       margin: 0;
       padding: 10px;
       border-radius: 12px;
-      border: 1px solid rgba(255,255,255,0.10);
-      background: rgba(255,255,255,0.03);
-      color: rgba(255,255,255,0.88);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: rgba(255, 255, 255, 0.03);
+      color: rgba(255, 255, 255, 0.88);
       font: 500 12px/1.35 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
       white-space: pre-wrap;
       word-break: break-word;
@@ -269,7 +317,6 @@
         height: min(44vh, 420px);
       }
     }
-
   </style>
 </head>
 
@@ -287,14 +334,19 @@
       </div>
       <img id="detailsImage" class="detailsImage" alt="" />
       <div class="detailsBody">
-        <div class="detailsRow"><div class="detailsLabel">data</div><div class="detailsValue" id="detailsData"></div></div>
-        <div class="detailsRow"><div class="detailsLabel">JSON</div></div>
+        <div class="detailsRow">
+          <div class="detailsLabel">Title</div>
+          <div class="detailsValue" id="detailsData"></div>
+        </div>
+        <div class="detailsRow">
+          <div class="detailsLabel">Description</div>
+        </div>
         <pre id="detailsJson" class="detailsJson"></pre>
       </div>
     </div>
 
     <div id="dropdownWrap">
-      <button id="dropdownBtn" type="button">Gallery ▾</button>
+      <button id="dropdownBtn" type="button">Projects and Publications ▾</button>
       <div id="galleryPanel" aria-hidden="true"></div>
     </div>
 
@@ -324,18 +376,20 @@
     // ─────────────────────────────────────────────────────────────
     // Gallery data (Array of JSON objects following your schema)
     // ─────────────────────────────────────────────────────────────
-    const galleryData = [
-      {
-        Title: "Content title 1",
-        Image: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgZmlsbD0iIzJhODlmZiIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkb21pbmFudC1iYXNlbGluZT0ibWlkZGxlIiBmb250LXNpemU9IjI4IiBmaWxsPSIjMGIwZjE0Ij5JTTwvdGV4dD48L3N2Zz4=",
-        data: "Some data that we can use later"
-      },
-      {
-        Title: "Content title 2",
-        Image: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgZmlsbD0iIzE0MWUyZSIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkb21pbmFudC1iYXNlbGluZT0ibWlkZGxlIiBmb250LXNpemU9IjI4IiBmaWxsPSIjZmZmIj5DUjwvdGV4dD48L3N2Zz4=",
-        data: "Another data payload"
+    let galleryData = [];
+
+    // Fetch papers from backend
+    (async function () {
+      try {
+        const res = await fetch("/api/papers");
+        if (res.ok) {
+          galleryData = await res.json();
+          renderGallery(galleryData);
+        }
+      } catch (err) {
+        console.error("Failed to load papers:", err);
       }
-    ];
+    })();
 
     function toDataUrl(imgValue) {
       if (typeof imgValue === "string" && imgValue.startsWith("data:image/")) return imgValue;
@@ -355,30 +409,7 @@
     const detailsJsonEl = document.getElementById("detailsJson");
     const detailsCloseBtn = document.getElementById("detailsClose");
 
-    function openDetails(item) {
-      if (!item) return;
-      const title = item?.Title ?? "Details";
-      detailsTitleEl.textContent = title;
 
-      const img = item?.Image ? toDataUrl(item.Image) : "";
-      if (img) {
-        detailsImageEl.src = img;
-        detailsImageEl.style.display = "block";
-        detailsImageEl.alt = title;
-      } else {
-        detailsImageEl.removeAttribute("src");
-        detailsImageEl.style.display = "none";
-      }
-
-      detailsDataEl.textContent = item?.data ?? "";
-      try {
-        detailsJsonEl.textContent = JSON.stringify(item, null, 2);
-      } catch {
-        detailsJsonEl.textContent = String(item);
-      }
-
-      detailsPanel.classList.remove("hidden");
-    }
 
     function closeDetails() {
       detailsPanel.classList.add("hidden");
@@ -417,7 +448,7 @@
 
         const m = document.createElement("p");
         m.className = "galleryMeta";
-        m.textContent = meta;
+        m.textContent = meta; // Citation
 
         textWrap.appendChild(h);
         textWrap.appendChild(m);
@@ -427,7 +458,7 @@
 
         row.addEventListener("click", () => {
           console.log("Selected gallery item:", item);
-          selectedKnowledgeItem = item; // <-- key: remember selection for chat context
+          selectedKnowledgeItem = item;
           statusEl.textContent = `selected: ${title}`;
           openDetails(item);
           setTimeout(() => (statusEl.textContent = "idle"), 1200);
@@ -444,6 +475,79 @@
       });
     }
 
+    // Update labels in details panel (Title and Description)
+    // We can do this once on load
+    // We will dynamically update the structure in openDetails or via JS replacement.
+    // Find the 'JSON' label. It's not explicitly labelled in the HTML snippet provided, 
+    // but usually it's structural. Let's look at the HTML structure to be safe.
+    // Assuming structure:
+    // <div class="detailsContent">
+    //   <h3>Details</h3>
+    //   <p>DATA</p> <div id="detailsData"></div>
+    //   <p>JSON</p> <pre id="detailsJson"></pre>
+    // </div>
+    // We will dynamically update the structure in openDetails or via JS replacement.
+
+    async function fetchMetadata(url) {
+      if (!url) return null;
+      try {
+        const res = await fetch('/api/metadata', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        if (res.ok) return await res.json();
+      } catch (e) {
+        console.warn("Metadata fetch failed", e);
+      }
+      return null;
+    }
+
+    async function openDetails(item) {
+      if (!item) return;
+      const title = item?.Title ?? "Details";
+      detailsTitleEl.textContent = title;
+
+      const img = item?.Image ? toDataUrl(item.Image) : "";
+      if (img) {
+        detailsImageEl.src = img;
+        detailsImageEl.style.display = "block";
+        detailsImageEl.alt = title;
+      } else {
+        detailsImageEl.removeAttribute("src");
+        detailsImageEl.style.display = "none";
+      }
+
+      // Update Labels
+      // We'll just force the structure here if we can't find the labels easily
+      // "Title instead of DATA" -> detailsDataEl
+      // "Description instead of json" -> detailsJsonEl
+
+      // Populate Title (from our data first)
+      detailsDataEl.textContent = item.Title;
+
+      // Populate Description (from URL)
+      detailsJsonEl.style.whiteSpace = "normal"; // Make it readable text, not pre code
+      detailsJsonEl.textContent = "Loading description from paper URL...";
+
+      if (item.url) {
+        const metadata = await fetchMetadata(item.url);
+        if (metadata && metadata.description) {
+          detailsJsonEl.textContent = metadata.description;
+        } else {
+          detailsJsonEl.textContent = "No description found in URL metadata.";
+        }
+        // If we got a better title from URL, maybe update it? 
+        // User said "populate the fields with the respective content taken form the paper url"
+        if (metadata && metadata.title) {
+          detailsDataEl.textContent = metadata.title;
+        }
+      } else {
+        detailsJsonEl.textContent = "No URL available for this paper.";
+      }
+
+      detailsPanel.classList.remove("hidden");
+    }
     function setGalleryOpen(open) {
       galleryPanel.style.display = open ? "block" : "none";
       galleryPanel.setAttribute("aria-hidden", open ? "false" : "true");
@@ -677,7 +781,7 @@
       row.appendChild(bubble);
       chatPanel.appendChild(row);
 
-      
+
 
       chatPanel.scrollTop = chatPanel.scrollHeight;
     }
@@ -698,7 +802,7 @@
       utter.pitch = 1.0;
       window.speechSynthesis.speak(utter);
     }
-    window.speechSynthesis.onvoiceschanged = () => {};
+    window.speechSynthesis.onvoiceschanged = () => { };
 
     // Basic in-memory conversation state we send to the server
     const convo = [
@@ -769,4 +873,5 @@
     window.addEventListener("pointerdown", () => input.focus());
   </script>
 </body>
+
 </html>
