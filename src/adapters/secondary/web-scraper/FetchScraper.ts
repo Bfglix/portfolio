@@ -50,9 +50,9 @@ export class FetchScraper implements IWebScraper {
         }
     }
 
-    async getUrlMetadata(url: string): Promise<{ title: string; description: string; }> {
+    async getUrlMetadata(url: string): Promise<{ title: string; description: string; image: string; }> {
         // Basic implementation using regex
-        if (!this.isHttpUrl(url)) return { title: '', description: '' };
+        if (!this.isHttpUrl(url)) return { title: '', description: '', image: '' };
 
         try {
             await this.validateUrl(url);
@@ -71,7 +71,7 @@ export class FetchScraper implements IWebScraper {
             });
             clearTimeout(timeout);
 
-            if (!response.ok) return { title: '', description: '' };
+            if (!response.ok) return { title: '', description: '', image: '' };
 
             const text = await response.text();
 
@@ -107,11 +107,30 @@ export class FetchScraper implements IWebScraper {
                 if (dcDesc) description = dcDesc[1].trim();
             }
 
-            return { title, description };
+            if (!description) {
+                const dcDesc = text.match(/<meta[^>]*name=["']dc.description["'][^>]*content=["']([^"']*)["']/i);
+                if (dcDesc) description = dcDesc[1].trim();
+            }
+
+            // Regex for image (og:image)
+            let image = '';
+            const ogImage = text.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']*)["']/i);
+            if (ogImage) {
+                image = ogImage[1].trim();
+                // Handle relative URLs if necessary (basic check)
+                if (image && !image.startsWith('http')) {
+                    try {
+                        const urlObj = new URL(url);
+                        image = new URL(image, urlObj.origin).toString();
+                    } catch { }
+                }
+            }
+
+            return { title, description, image };
 
         } catch (error) {
             console.error('Metadata scrape error:', error);
-            return { title: 'Error loading metadata', description: '' };
+            return { title: 'Error loading metadata', description: '', image: '' };
         }
     }
 

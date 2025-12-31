@@ -38,7 +38,7 @@ export class ChatOrchestrator {
             }));
     }
 
-    private async enrichWithKnowledge(
+    async enrichWithKnowledge(
         messages: Message[],
         item: KnowledgeItem
     ): Promise<void> {
@@ -58,10 +58,16 @@ export class ChatOrchestrator {
         const systemMessage: Message = {
             role: 'system',
             content:
-                "Use the following SELECTED CONTEXT as authoritative background when responding. " +
-                "If a source_url_extracted_text is provided, treat it as the content of that page (may be truncated).\n\n" +
+                "Use the following SELECTED CONTEXT as authoritative background. " +
+                "The 'selected_item_json.data' field contains the full citation. " +
+                "The 'selected_item_json.description' field contains a high-quality summary (IF AVAILABLE). " +
+                "The 'source_url_extracted_text' contains live content scraped from the URL field. " +
+                "CRITICAL INSTRUCTION: If 'source_url_extracted_text' is empty or failed, you MUST rely on 'selected_item_json.description'. " +
+                "If both are available, combine them, prioritizing the specific details in the description.\n\n" +
                 JSON.stringify(knowledgeBlock, null, 2)
         };
+
+
 
         // Inject system message
         if (messages.length > 0 && messages[0].role === 'system') {

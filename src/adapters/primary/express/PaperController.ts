@@ -7,7 +7,7 @@ import fs from 'fs';
 import path from 'path';
 
 export class PaperController {
-    private metadataCache: Record<string, { title: string; description: string }> = {};
+    private metadataCache: Record<string, { title: string; description: string; image?: string }> = {};
 
     constructor(
         private paperRepo: IPaperRepository,

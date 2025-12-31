@@ -94,6 +94,28 @@
       user-select: none;
     }
 
+    /* Voice dropdown styling */
+    #voiceSelect {
+      pointer-events: auto;
+      cursor: pointer;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(10, 14, 20, 0.75);
+      color: rgba(255, 255, 255, 0.92);
+      font: 500 14px/1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(10px);
+      outline: none;
+      max-width: 200px;
+    }
+
+    #voiceSelect option {
+      background: #0b0f14;
+      color: white;
+    }
+
+
     #galleryPanel {
       width: 280px;
       max-height: min(60vh, 520px);
@@ -351,6 +373,7 @@
     </div>
 
     <div id="ui">
+      <select id="voiceSelect"></select>
       <input id="prompt" placeholder="Say something…" autocomplete="off" />
     </div>
   </div>
@@ -392,7 +415,9 @@
     })();
 
     function toDataUrl(imgValue) {
-      if (typeof imgValue === "string" && imgValue.startsWith("data:image/")) return imgValue;
+      if (typeof imgValue === "string") {
+        if (imgValue.startsWith("data:image/") || imgValue.startsWith("http")) return imgValue;
+      }
       return `data:image/png;base64,${imgValue}`;
     }
 
@@ -542,6 +567,13 @@
         if (metadata && metadata.title) {
           detailsDataEl.textContent = metadata.title;
         }
+
+        // Update Image from Metadata
+        if (metadata && metadata.image) {
+          detailsImageEl.src = metadata.image;
+          detailsImageEl.style.display = "block";
+          detailsImageEl.alt = metadata.title || title;
+        }
       } else {
         detailsJsonEl.textContent = "No URL available for this paper.";
       }
@@ -551,7 +583,7 @@
     function setGalleryOpen(open) {
       galleryPanel.style.display = open ? "block" : "none";
       galleryPanel.setAttribute("aria-hidden", open ? "false" : "true");
-      dropdownBtn.textContent = open ? "Gallery ▴" : "Gallery ▾";
+      dropdownBtn.textContent = open ? "Projects and Publications ▴" : "Projects and Publications ▾";
     }
 
     dropdownBtn.addEventListener("click", (e) => {
@@ -786,27 +818,68 @@
       chatPanel.scrollTop = chatPanel.scrollHeight;
     }
 
+    // Voice selection logic
+    const voiceSelect = document.getElementById("voiceSelect");
+    let voices = [];
+
+    function loadVoices() {
+      voices = window.speechSynthesis.getVoices() || [];
+
+      // Clear existing options
+      voiceSelect.innerHTML = "";
+
+      // Populate dropdown
+      voices.forEach((v, index) => {
+        const option = document.createElement("option");
+        option.value = index;
+        option.textContent = `${v.name} (${v.lang})`;
+        voiceSelect.appendChild(option);
+      });
+
+      // Try to select a preferred voice by default if none selected yet
+      if (!voiceSelect.value && voices.length > 0) {
+        const preferredIndex =
+          voices.findIndex(v => v.name === "Microsoft David Desktop - English (United States)");
+        const maleIndex =
+          voices.findIndex(v => /Male/i.test(v.name) && /en/i.test(v.lang));
+        const defaultIndex = 0;
+
+        let target = 0;
+        if (preferredIndex > -1) target = preferredIndex;
+        else if (maleIndex > -1) target = maleIndex;
+
+        voiceSelect.value = target;
+      }
+    }
+
+    // Ensure voices are loaded (Chrome quirk)
+    if (window.speechSynthesis.onvoiceschanged !== undefined) {
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+    loadVoices();
+
     function speak(text) {
       if (!("speechSynthesis" in window)) return;
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
 
-      const voices = window.speechSynthesis.getVoices?.() || [];
-      const preferred =
-        voices.find(v => /en/i.test(v.lang) && /Google|Microsoft|Natural|Neural/i.test(v.name)) ||
-        voices.find(v => /en/i.test(v.lang)) ||
-        voices[0];
-      if (preferred) utter.voice = preferred;
+      if (voices.length === 0) loadVoices();
 
-      utter.rate = 1.0;
-      utter.pitch = 1.0;
+      const selectedIndex = voiceSelect.value;
+      if (voices[selectedIndex]) {
+        utter.voice = voices[selectedIndex];
+      }
+
+      // Deep tone tuning
+      utter.rate = 0.95;
+      utter.pitch = 0.6;
+
       window.speechSynthesis.speak(utter);
     }
-    window.speechSynthesis.onvoiceschanged = () => { };
 
     // Basic in-memory conversation state we send to the server
     const convo = [
-      { role: "system", content: "You are a helpful assistant. Keep answers concise unless asked for details." }
+      { role: "system", content: "You are a helpful assistant for Braulio's portfolio website. Braulio is a Robotics and AI Engineer specializing in autonomous systems, path planning, and deep learning. Your goal is to guide visitors through the projects and research papers showcased here, which focus on cleaning robots, pest control systems, and reconfigurable robots. Explain that this website demonstrates Braulio's technical contributions to the field. Keep answers concise unless asked for details." }
     ];
 
     async function callChatApi(messages) {

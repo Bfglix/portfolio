@@ -8,15 +8,20 @@ export class LatexPaperRepository implements IPaperRepository {
 
     async getPapers(): Promise<KnowledgeItem[]> {
         try {
-            const content = await fs.readFile(this.filePath, 'utf-8');
-            return this.parseLatex(content);
+            const [latexContent, metadataContent] = await Promise.all([
+                fs.readFile(this.filePath, 'utf-8'),
+                fs.readFile(path.join(path.dirname(this.filePath), 'metadata.json'), 'utf-8').catch(() => '{}')
+            ]);
+
+            const metadata = JSON.parse(metadataContent);
+            return this.parseLatex(latexContent, metadata);
         } catch (error) {
             console.error('Failed to read papers file:', error);
             return [];
         }
     }
 
-    private parseLatex(content: string): KnowledgeItem[] {
+    private parseLatex(content: string, metadata: Record<string, any>): KnowledgeItem[] {
         const items: KnowledgeItem[] = [];
         const itemRegex = /\\item\s+(.*?)(?=(?:\\item|$))/gs;
 
@@ -24,15 +29,12 @@ export class LatexPaperRepository implements IPaperRepository {
         while ((match = itemRegex.exec(content)) !== null) {
             const rawText = match[1].trim();
 
-            // Extract Title: usually inside quotes "Title," or "Title"
             const titleMatch = rawText.match(/["“](.*?)["”]/);
             const title = titleMatch ? titleMatch[1].replace(/,+$/, '') : 'Unknown Title';
 
-            // Extract URL: look for \url{...} or just http...
             const urlMatch = rawText.match(/\\url\{(.*?)\}/) || rawText.match(/(https?:\/\/[^\s]+)/);
             const url = urlMatch ? urlMatch[1] : undefined;
 
-            // Clean up text for display (remove latex commands)
             const cleanText = rawText
                 .replace(/\\textit\{(.*?)\}/g, '$1')
                 .replace(/\\textbf\{(.*?)\}/g, '$1')
@@ -40,11 +42,20 @@ export class LatexPaperRepository implements IPaperRepository {
                 .replace(/\s+/g, ' ')
                 .trim();
 
+            let description = '';
+            let image = this.generatePlaceholder(title);
+
+            if (url && metadata[url]) {
+                const meta = metadata[url];
+                if (meta.description) description = meta.description;
+                if (meta.image) image = meta.image;
+            }
+
             items.push({
                 Title: title,
-                // Generate an SVG placeholder or use a default one
-                Image: this.generatePlaceholder(title),
+                Image: image,
                 data: cleanText,
+                description: description || undefined,
                 url: url
             });
         }
@@ -52,7 +63,6 @@ export class LatexPaperRepository implements IPaperRepository {
     }
 
     private generatePlaceholder(title: string): string {
-        // Simple colored rect with initials
         const initials = title.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
         const color = '#' + Math.floor(Math.random() * 16777215).toString(16);
         return `data:image/svg+xml;base64,${Buffer.from(

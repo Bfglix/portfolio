@@ -1,5 +1,5 @@
 import dotenv from 'dotenv';
-import { OpenAIProvider } from './adapters/secondary/openai/OpenAIProvider.js';
+import { GeminiProvider } from './adapters/secondary/google/GeminiProvider.js';
 import { FetchScraper } from './adapters/secondary/web-scraper/FetchScraper.js';
 import { ChatOrchestrator } from './core/use-cases/ChatOrchestrator.js';
 import { ChatController } from './adapters/primary/express/ChatController.js';
@@ -11,16 +11,16 @@ import path from 'path';
 dotenv.config();
 
 function bootstrap() {
-    const apiKey = process.env.OPENAI_API_KEY;
+    const apiKey = process.env.GOOGLE_API_KEY;
     if (!apiKey) {
-        console.error('Missing OPENAI_API_KEY environment variable.');
+        console.error('Missing GOOGLE_API_KEY environment variable.');
         process.exit(1);
     }
 
-    const model = process.env.OPENAI_MODEL || 'gpt-4.1-mini';
+    const model = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
 
     // 1. Adapters (Secondary)
-    const llmProvider = new OpenAIProvider(apiKey, model);
+    const llmProvider = new GeminiProvider(apiKey, model);
     const webScraper = new FetchScraper();
 
     // 2. Core (Use Cases)
